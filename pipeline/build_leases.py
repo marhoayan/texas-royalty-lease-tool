@@ -10,8 +10,9 @@ How each column is filled:
   month in the lease cycle table, so operator_name is the latest operator
   (rule 4: operators change, the lease key does not).
 - county: COUNTY_NAME from the well completion table. If a lease's wells are
-  in more than one county, the county with the most wells is used (ties go to
-  the first name alphabetically).
+  in more than one county, the county with the most wells (distinct API
+  numbers, so a recompleted well counts once) is used; ties go to the first
+  name alphabetically.
 - wells: from Rahul's load_well_counts, so the project has one definition of
   "wells" (distinct API numbers).
 - Leases with no oil or gas in any month from 2015 on are excluded (rule 3).
@@ -98,7 +99,8 @@ def leases_sql(lease_cycle_path: str | Path, well_path: str | Path) -> str:
             SELECT
                 DISTRICT_NAME || '-' || LEASE_NO || '-' || OIL_GAS_CODE AS lease_key,
                 COUNTY_NAME AS county,
-                count(*) AS n
+                -- Distinct API numbers, so a recompleted well counts once
+                count(DISTINCT API_COUNTY_CODE || API_UNIQUE_NO) AS n
             FROM {_dsv(well_path)}
             WHERE trim(DISTRICT_NAME) = ?
               AND nullif(trim(COUNTY_NAME), '') IS NOT NULL

@@ -59,6 +59,29 @@ def test_multi_county_lease_uses_county_with_most_wells(leases):
     assert row["wells"] == 10
 
 
+def test_county_counts_recompleted_well_once(tmp_path):
+    # Lease 08-11111-O: 2 wells in ANDREWS, and 1 well in MARTIN listed 3 times
+    # (recompletions on the same API number). ANDREWS has more wells.
+    cycle = tmp_path / "cycle.dsv"
+    cycle.write_text(
+        "OIL_GAS_CODE}LEASE_NO}CYCLE_YEAR_MONTH}LEASE_OIL_PROD_VOL}LEASE_COND_PROD_VOL}"
+        "LEASE_GAS_PROD_VOL}LEASE_CSGD_PROD_VOL}DISTRICT_NAME}LEASE_NAME}OPERATOR_NAME}FIELD_NAME\n"
+        "O}11111}202001}100}0}0}0}08}TEST LEASE}TEST OPERATOR}TEST FIELD\n"
+    )
+    wells = tmp_path / "wells.dsv"
+    wells.write_text(
+        "OIL_GAS_CODE}LEASE_NO}WELL_NO}API_COUNTY_CODE}API_UNIQUE_NO}DISTRICT_NAME}COUNTY_NAME\n"
+        "O}11111}1}003}00001}08}ANDREWS\n"
+        "O}11111}2}003}00002}08}ANDREWS\n"
+        "O}11111}3}317}00003}08}MARTIN\n"
+        "O}11111}3 A}317}00003}08}MARTIN\n"
+        "O}11111}3 B}317}00003}08}MARTIN\n"
+    )
+    row = build_leases(cycle, wells).set_index("lease_key").loc["08-11111-O"]
+    assert row["county"] == "ANDREWS"
+    assert row["wells"] == 3
+
+
 def test_no_rows_raises():
     with pytest.raises(ValueError, match="No producing District 08 leases"):
         build_leases(SAMPLE_LEASE_CYCLE, SAMPLE_WELLS, start_month="202701")
